@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tagihan Warga & Kasir Pos</title>
-<!-- Midtrans Snap JS (Sandbox bawaan, otomatis switch ke Production jika diatur di Pengaturan) -->
-<script id="midtrans-snap-script" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key=""></script>
 
 <style>
 :root{--bg:#f6f7fb;--card:#fff;--ink:#2b3042;--mut:#8a90a6;--line:#eceef5;--acc:#6f86d6;--acc-s:#eef1fc;--ok:#3d8a5f;--ok-s:#e7f5ed;--no:#c25b5b;--no-s:#fdeeee;--warn:#b7822f;--warn-s:#fff4e0;--r:16px}
@@ -1443,7 +1441,7 @@ const ui = {
   kqpos: '', 
   kposWid: null, 
   kposSel: new Set(), 
-  kposMethod: 'midtrans', // hanya QRIS (Midtrans) untuk saat ini
+  kposMethod: 'doku', // hanya QRIS (DOKU Checkout) untuk saat ini
   kposCash: 0, 
   kposPin: '',
   kposTab: 'pos', // 'pos' | 'history' | 'settings'
@@ -1488,20 +1486,8 @@ function savePosOrderHistory(order) {
   try { localStorage.setItem(KPOS_ORDERS_KEY, JSON.stringify(posOrdersHistory)); } catch(e) {}
 }
 
-function initMidtransSnapScript() {
-  const existing = document.getElementById('midtrans-snap-script');
-  if (existing) existing.remove();
-  const script = document.createElement('script');
-  script.id = 'midtrans-snap-script';
-  script.src = posCfg.isProd 
-    ? 'https://app.midtrans.com/snap/snap.js' 
-    : 'https://app.sandbox.midtrans.com/snap/snap.js';
-  if (posCfg.clientKey) {
-    script.setAttribute('data-client-key', posCfg.clientKey);
-  }
-  document.head.appendChild(script);
-}
-initMidtransSnapScript();
+// DOKU Checkout dibuat di Worker (Secret Key tidak pernah ada di frontend), tidak perlu SDK.
+function initMidtransSnapScript() {}
 
 let invCanvas = null, invWid = null;
 
@@ -1697,7 +1683,7 @@ function kasirPage() {
   const tabs = [
     ['pos', 'Kasir Pembayaran', 'pos'],
     ['history', 'Riwayat Transaksi Pos (Admin)', 'receipt'],
-    ['settings', 'Pengaturan Kasir &amp; Midtrans (Admin)', 'settings']
+    ['settings', 'Pengaturan Kasir &amp; DOKU (Admin)', 'settings']
   ];
 
   const subnav = `
@@ -1897,7 +1883,7 @@ function kasirHistoryBody() {
                 <td class="l">${esc(o.created_at ? o.created_at.slice(0, 16).replace('T', ' ') : '-')}</td>
                 <td class="l"><code>${esc(o.order_id)}</code></td>
                 <td class="l"><b>${esc(o.warga_nama)}</b> <span class="hint">(${esc(o.warga_alamat || '-')})</span></td>
-                <td class="l">${o.payment_method === 'cash' ? '<span class="badge b-tetap">Tunai</span>' : '<span class="badge b-kontrak">Midtrans</span>'}</td>
+                <td class="l">${o.payment_method === 'cash' ? '<span class="badge b-tetap">Tunai</span>' : '<span class="badge b-kontrak">DOKU</span>'}</td>
                 <td class="r"><b>${rp(o.gross_amount)}</b></td>
                 <td>
                   <span class="badge ${o.payment_status === 'settlement' ? 'b-tetap' : o.payment_status === 'pending' ? 'b-singgah' : 'b-kontrak'}">
@@ -1923,17 +1909,13 @@ function kasirSettingsBody() {
   return `
     <div class="card" style="max-width:680px;margin:0 auto">
       <h3>Pengaturan Kasir &amp; Backend Cloudflare</h3>
-      <p class="sub">Hubungkan aplikasi dengan Cloudflare Worker untuk memproses Midtrans secara aman</p>
+      <p class="sub">Hubungkan aplikasi dengan Cloudflare Worker untuk memproses DOKU secara aman</p>
 
       <label class="lbl">URL Cloudflare Worker</label>
       <input id="cfgWorkerUrl" value="${esc(posCfg.workerUrl)}" placeholder="https://kasir-pos-worker.username.workers.dev">
-      <p class="hint" style="margin:4px 0 14px">URL backend Cloudflare Worker yang menangani transaksi &amp; webhook Midtrans.</p>
+      <p class="hint" style="margin:4px 0 14px">URL backend Cloudflare Worker yang menangani transaksi &amp; webhook DOKU.</p>
 
-      <label class="lbl">Midtrans Client Key (Publik)</label>
-      <input id="cfgClientKey" value="${esc(posCfg.clientKey)}" placeholder="SB-Mid-client-... atau Mid-client-...">
-      <p class="hint" style="margin:4px 0 14px">Client Key dari Dashboard Midtrans &gt; Settings &gt; Access Keys. Aman dipasang di frontend.</p>
-
-      <label class="lbl">Environment Midtrans</label>
+      <label class="lbl">Environment DOKU (hanya penanda, yang berlaku diatur di variabel DOKU_ENV pada Worker)</label>
       <div class="radios" style="margin-bottom:14px">
         <label><input type="radio" name="posEnv" value="sandbox" ${!posCfg.isProd ? 'checked' : ''}> Sandbox (Uji Coba)</label>
         <label><input type="radio" name="posEnv" value="production" ${posCfg.isProd ? 'checked' : ''}> Production (Live Nyata)</label>
@@ -1994,7 +1976,7 @@ function renderThermalReceiptHtml(order) {
       </div>
       <div class="th-row">
         <span>Metode Bayar:</span>
-        <span class="th-bold">${order.payment_method === 'cash' ? 'TUNAI (CASH)' : 'MIDTRANS (' + (order.payment_type || 'QRIS').toUpperCase() + ')'}</span>
+        <span class="th-bold">${order.payment_method === 'cash' ? 'TUNAI (CASH)' : 'DOKU (' + (order.payment_type || 'QRIS').toUpperCase() + ')'}</span>
       </div>
       <div class="th-row">
         <span>Status      :</span>
@@ -2018,10 +2000,11 @@ let qrisPollTimer = null;
 let qrisCountdownTimer = null;
 
 function openCustomQrisModal(data) {
-  const { order_id, gross_amount, qr_url, qr_string, items, warga, receipt_code } = data;
+  const { order_id, gross_amount, payment_url, items, warga, receipt_code } = data;
+  const qr_url = '', qr_string = payment_url;
   
   // Gunakan gambar QR dari Midtrans jika ada, atau buat QR code via quickchart menggunakan qr_string/payment link
-  const rawQrTarget = qr_string || (posCfg.workerUrl ? (posCfg.workerUrl + '/api/kasir/check-status?order_id=' + order_id) : ('https://simulator.sandbox.midtrans.com/qris/' + order_id));
+  const rawQrTarget = qr_string || (posCfg.workerUrl ? (posCfg.workerUrl + '/api/kasir/check-status?order_id=' + order_id) : '');
   const qrFromString = 'https://quickchart.io/qr?text=' + encodeURIComponent(rawQrTarget) + '&size=260';
   const finalQrImage = qr_url || qrFromString;
   const qrImgFallback = (qr_url && qr_string) ? ` onerror="this.onerror=null;this.src='${qrFromString}'"` : '';
@@ -2034,7 +2017,7 @@ function openCustomQrisModal(data) {
     
     <div class="qris-modal-box">
       <div class="qris-header-badge">
-        <span>●</span> Scan QRIS untuk Melakukan Pembayaran
+        <span>●</span> Scan QR, lalu pilih QRIS di halaman DOKU
       </div>
 
       <div class="qris-total-val">${rp(gross_amount)}</div>
@@ -2042,7 +2025,7 @@ function openCustomQrisModal(data) {
       <div class="qris-qr-frame">
         <img alt="QRIS Code" src="${finalQrImage}"${qrImgFallback}>
       </div>
-      ${qr_url && !posCfg.isProd ? `<div style="font-size:11px;margin:6px 0;word-break:break-all;text-align:center"><a href="${esc(qr_url)}" target="_blank" rel="noopener">Tes Sandbox: buka tautan QR ini lalu tempel di QRIS Simulator Midtrans</a></div>` : ''}
+      ${payment_url ? `<div style="font-size:12px;margin:8px 0;text-align:center"><a href="${esc(payment_url)}" target="_blank" rel="noopener">Buka halaman pembayaran DOKU</a></div>` : ''}
 
       <div class="qris-timer-box">
         <span>Batas waktu pembayaran:</span>
@@ -2111,7 +2094,7 @@ function openCustomQrisModal(data) {
           warga_nama: warga ? warga.nama : (st.warga_nama || 'Warga'),
           warga_alamat: warga ? warga.alamat : (st.warga_alamat || '-'),
           gross_amount: gross_amount,
-          payment_method: 'midtrans',
+          payment_method: 'doku',
           payment_status: 'settlement',
           payment_type: st.payment_type || 'qris',
           items: items,
@@ -2281,7 +2264,7 @@ ${S.org.name || 'Paguyuban Warga'}
 ` +
     `Waktu    : ${nowStr}
 ` +
-    `Metode   : ${order.payment_method === 'cash' ? 'TUNAI' : 'MIDTRANS (' + (order.payment_type || 'ONLINE').toUpperCase() + ')'}
+    `Metode   : ${order.payment_method === 'cash' ? 'TUNAI' : 'DOKU (' + (order.payment_type || 'ONLINE').toUpperCase() + ')'}
 ` +
     `--------------------------------
 ` +
@@ -2800,7 +2783,7 @@ async function syncSettlementOrder(orderId, dues, w, grossAmount, receiptCode, p
       tipe: 'masuk',
       tgl: today,
       kat: it.type === 'kas' ? 'Kas Warga' : it.type === 'dayak' ? 'Gaji Dayak' : 'Tambahan',
-      ket: `${w.nama} (${w.alamat || '-'}) · ${it.label} [MIDTRANS ${paymentType.toUpperCase()} - ${orderId}]`,
+      ket: `${w.nama} (${w.alamat || '-'}) · ${it.label} [DOKU ${paymentType.toUpperCase()} - ${orderId}]`,
       jml: it.amt,
       pos: it.pos
     });
@@ -2814,7 +2797,7 @@ async function syncSettlementOrder(orderId, dues, w, grossAmount, receiptCode, p
     warga_nama: w.nama,
     warga_alamat: w.alamat || '-',
     gross_amount: grossAmount,
-    payment_method: 'midtrans',
+    payment_method: 'doku',
     payment_status: 'settlement',
     payment_type: paymentType,
     items: dues,
@@ -3224,7 +3207,6 @@ const ACT = {
   },
   kposSaveSettings() {
     posCfg.workerUrl = ($('#cfgWorkerUrl').value || '').trim().replace(/\/+$/, '');
-    posCfg.clientKey = ($('#cfgClientKey').value || '').trim();
     posCfg.isProd = document.querySelector('input[name=posEnv]:checked').value === 'production';
     posCfg.cashierName = ($('#cfgCashierName').value || '').trim() || 'Pos Satpam Utama';
     posCfg.paperWidth = $('#cfgPaperWidth').value;
@@ -3232,7 +3214,7 @@ const ACT = {
       localStorage.setItem(KPOS_CFG_KEY, JSON.stringify(posCfg));
     } catch(e) {}
     initMidtransSnapScript();
-    toast('Pengaturan Kasir & Midtrans tersimpan!');
+    toast('Pengaturan Kasir & DOKU tersimpan!');
     ui.kposTab = 'pos';
     render();
   },
@@ -3248,7 +3230,7 @@ const ACT = {
       const res = await fetch(url + '/api/health');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (resBox) resBox.innerHTML = `<span style="color:var(--ok)">✓ Terhubung ke Cloudflare Worker! Status: ${esc(data.status)}, Env: ${esc(data.midtrans_environment)}</span>`;
+      if (resBox) resBox.innerHTML = `<span style="color:var(--ok)">✓ Terhubung ke Cloudflare Worker! Status: ${esc(data.status)}, Env: ${esc(data.doku_environment)}</span>`;
       toast('Cloudflare Worker terhubung!');
     } catch(e) {
       if (resBox) resBox.innerHTML = `<span style="color:var(--no)">✗ Gagal terhubung: ${esc(e.message)}. Pastikan Worker sudah di-deploy dan URL benar.</span>`;
@@ -3264,7 +3246,7 @@ const ACT = {
 
     // Cek apakah Cloudflare Worker sudah diatur
     if (!posCfg.workerUrl) {
-      if (confirm('Cloudflare Worker belum dikonfigurasi di Pengaturan Kasir. Ingin menggunakan mode simulasi Midtrans sekarang untuk menguji cetak struk?')) {
+      if (confirm('Cloudflare Worker belum dikonfigurasi di Pengaturan Kasir. Ingin menggunakan mode simulasi DOKU sekarang untuk menguji cetak struk?')) {
         const orderId = 'POS-DEMO-' + Date.now().toString(36).toUpperCase();
         const receiptCode = 'RCP-' + Math.random().toString(36).slice(2, 8).toUpperCase();
         const orderData = {
@@ -3273,7 +3255,7 @@ const ACT = {
           warga_nama: w.nama,
           warga_alamat: w.alamat || '-',
           gross_amount: grossAmount,
-          payment_method: 'midtrans',
+          payment_method: 'doku',
           payment_status: 'settlement',
           payment_type: 'qris',
           items: dues,
@@ -3292,7 +3274,7 @@ const ACT = {
             tipe: 'masuk',
             tgl: today,
             kat: it.type === 'kas' ? 'Kas Warga' : it.type === 'dayak' ? 'Gaji Dayak' : 'Tambahan',
-            ket: `${w.nama} (${w.alamat || '-'}) · ${it.label} [MIDTRANS DEMO - ${orderId}]`,
+            ket: `${w.nama} (${w.alamat || '-'}) · ${it.label} [DOKU DEMO - ${orderId}]`,
             jml: it.amt,
             pos: it.pos
           });
@@ -3303,7 +3285,7 @@ const ACT = {
         ui.kposWid = null;
         ui.kposSel = new Set();
         render();
-        toast('Simulasi Midtrans Berhasil!');
+        toast('Simulasi DOKU Berhasil!');
         openNotaModal(orderData);
       }
       return;
@@ -3330,26 +3312,25 @@ const ACT = {
       }
 
       const paymentRes = await res.json();
-      if (!paymentRes.qr_url && !paymentRes.qr_string) {
-        throw new Error('Worker tidak mengembalikan QR dari Midtrans (qr_url/qr_string kosong). Pastikan Worker sudah versi terbaru dan payment_method "qris" didukung.');
+      if (!paymentRes.payment_url) {
+        throw new Error('Worker tidak mengembalikan payment_url dari DOKU. Pastikan Worker DOKU sudah di-deploy dan DOKU_CLIENT_ID / DOKU_SECRET_KEY terisi.');
       }
       
       // Buka Popup QRIS Custom In-App
       openCustomQrisModal({
         order_id: paymentRes.order_id,
         gross_amount: grossAmount,
-        qr_url: paymentRes.qr_url,
-        qr_string: paymentRes.qr_string,
+        payment_url: paymentRes.payment_url,
         items: dues,
         warga: w,
         receipt_code: paymentRes.receipt_code
       });
 
     } catch(e) {
-      console.error('Midtrans Error Detail:', e);
+      console.error('DOKU Error Detail:', e);
       modal(`
         <div class="mh">
-          <h3 style="color:var(--no)">Gagal Membuat Transaksi Midtrans</h3>
+          <h3 style="color:var(--no)">Gagal Membuat Transaksi DOKU</h3>
           <button class="ib" data-a="close">${ico('x')}</button>
         </div>
         <div style="background:var(--no-s);border:1px solid #f8c8c8;padding:12px 14px;border-radius:12px;color:var(--no);font-size:13px;margin-bottom:14px;word-break:break-word">
@@ -3358,7 +3339,7 @@ const ACT = {
         <div style="font-size:13px;line-height:1.5;color:var(--ink)">
           <b>Langkah Cepat Mengatasi:</b>
           <ol style="margin:6px 0 14px;padding-left:18px">
-            <li><b>Periksa Server Key di Cloudflare:</b> Buka Cloudflare Worker &gt; Settings &gt; Variables and Secrets. Pastikan <code>MIDTRANS_SERVER_KEY</code> sudah terisi (Server Key, BUKAN Client Key).</li>
+            <li><b>Periksa Server Key di Cloudflare:</b> Buka Cloudflare Worker &gt; Settings &gt; Variables and Secrets. Pastikan <code>DOKU_CLIENT_ID</code> dan <code>DOKU_SECRET_KEY</code> sudah terisi (Secret Key, jangan dipasang di frontend) dan <code>DOKU_ENV</code> sesuai (sandbox / production).</li>
             <li><b>Periksa Tabel Supabase:</b> Pastikan file <code>database/schema-kasir.sql</code> sudah dijalankan di Supabase &gt; SQL Editor.</li>
             <li><b>Uji Koneksi Backend:</b> Buka tab <b>Pengaturan Kasir</b> lalu klik tombol <b>Uji Koneksi Cloudflare</b> untuk melihat diagnosis otomatis.</li>
           </ol>
@@ -3803,12 +3784,7 @@ async function boot() {
           S.tambahan = d.tambahan || S.tambahan;
           S.warga = d.warga || S.warga;
           S.paid = d.paid || S.paid;
-          if (d.config && d.config.midtrans_client_key) {
-            posCfg.clientKey = d.config.midtrans_client_key;
-            posCfg.isProd = d.config.midtrans_is_production;
-            initMidtransSnapScript();
-          }
-          document.body.classList.remove('gate');
+                    document.body.classList.remove('gate');
           render();
           return;
         }
